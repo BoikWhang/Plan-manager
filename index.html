@@ -708,6 +708,11 @@ async function sync(){
   const j=await apiGet();
   schools=j.schools;items=j.items;extra=j.regions;applyPending();
   mode="db";saveCache();setStatus();render();
+  // 견적·도면 대장이 비어 있으면 학교·기관 목록으로 한 번 채움
+  if(!items.length&&schools.length){
+    const add=schools.map(x=>({id:"d-"+x.id,region:x.region||"",school:x.name,quote:false,mail:false,created:today()}));
+    items=add;render();await put("items",add);
+  }
 }
 async function shrink(f){
   if(!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type))return f;
