@@ -135,7 +135,7 @@ legend{font-weight:700;padding:0 4px}
 <div class="wrap" id="main">
 <header>
   <div><h1>학교 정보·견적 관리</h1><div class="sub" id="status">불러오는 중…</div></div>
-  <span style="display:flex;gap:6px"><button id="sync" class="syncbtn" title="새로 불러오기">↻ 새로고침</button><button id="addRegion" class="edit">+ 지역 추가</button></span>
+  <span style="display:flex;gap:6px;flex-wrap:wrap"><button id="imp" class="syncbtn" hidden>📥 데이터 가져오기</button><input id="impFile" type="file" accept=".json,application/json" hidden><button id="sync" class="syncbtn" title="새로 불러오기">↻ 새로고침</button><button id="addRegion" class="edit">+ 지역 추가</button></span>
 </header>
 <nav class="pages" aria-label="페이지"><a href="#schools" id="navS" class="on">학교 정보 관리</a><a href="#drawings" id="navD">견적·도면 관리</a></nav>
 <section id="pSchools">
@@ -699,6 +699,7 @@ function applyPending(){
   schools=L.schools;items=L.items;extra=L.regions;
 }
 function setStatus(){
+  $("#imp").hidden=!(mode==="db"&&!schools.length);
   const n=pending.length;
   $("#status").textContent=mode==="loading"?"불러오는 중…":n?`인터넷이 안 돼서 ${n}건 저장 대기 중 — 연결되면 자동으로 올라갑니다`:"구글 시트에 저장됨 · 폰·PC 어디서나 같은 데이터";
 }
@@ -730,6 +731,23 @@ async function uploadFile(f,school){
   const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(f)});
   return apiPost({action:"upload",name:f.name,mime:f.type||"application/octet-stream",data,school});
 }
+
+// ---- 예전 앱 데이터 가져오기 (처음 한 번)
+$("#imp").onclick=()=>$("#impFile").click();
+$("#impFile").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  let data;try{data=JSON.parse(await f.text())}catch(err){toast("파일을 읽지 못했습니다");return}
+  const list=(Array.isArray(data)?data:data.schools||[]).filter(x=>x&&x.id&&x.name);
+  if(!list.length){toast("가져올 학교가 없습니다");return}
+  const have=new Set(schools.map(x=>x.id)),add=list.filter(x=>!have.has(x.id));
+  const b=$("#imp");b.disabled=true;
+  try{
+    for(let i=0;i<add.length;i+=100){b.textContent=`가져오는 중… ${Math.min(i+100,add.length)}/${add.length}`;await apiPost({action:"put",col:"schools",docs:add.slice(i,i+100)})}
+    await sync();
+    toast(`${add.length}곳을 가져왔습니다`);
+  }catch(err){toast("가져오기 실패 — 다시 눌러 주세요 (이미 들어간 학교는 건너뜁니다)")}
+  b.disabled=false;b.textContent="📥 데이터 가져오기";
+});
 
 // ---- 시작
 function showSetup(msg){
