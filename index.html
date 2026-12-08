@@ -42,7 +42,11 @@ h2{font-size:20px;margin:26px 0 10px}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
 .grp{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
 .grp h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between}
-.grp h3 span{color:var(--mute);font-weight:400;font-size:13px}
+.grp h3{align-items:center}
+.city{min-height:44px;width:100%;text-align:left;font-size:17px;font-weight:700;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;margin-right:8px}
+.grp.on{border-color:var(--ink);border-width:2px}.grp.on .city{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grp .chips:empty{display:none}
+.grp h3 span{white-space:nowrap;color:var(--mute);font-weight:400;font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-size:15px;display:inline-flex;gap:6px;align-items:center}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -263,7 +267,7 @@ function render(){
   const chip=(k,label)=>`<button class="chip ${filter===k?"on":""}" data-f="${esc(k)}">${esc(label)}<span class="n">${cnt(k)}</span>${lc(k)?'<i class="d" title="7일 넘은 미발송"></i>':""}</button>`;
   $("#board").innerHTML=`<div class="grp"><h3>전체<span>${all.length}곳</span></h3><div class="chips"><button class="chip ${filter===""?"on":""}" data-f="">모든 지역</button></div></div>`+
    regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];const n=ks.reduce((s,k)=>s+cnt(k),0);
-    return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?chip("@"+r.sido,"전체")+r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}</div></div>`}).join("");
+    return`<div class="grp ${filter==="@"+r.sido?"on":""}"><h3><button class="city" data-f="@${esc(r.sido)}">${esc(r.sido)} 전체 보기</button><span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):""}</div></div>`}).join("");
   // tabs
   const T=[["all","전체"],["late","7일 넘음"],["nomail","메일 안 보냄"],["noquote","견적 안 보냄"]];
   $("#tabs").innerHTML=T.map(([k,l])=>`<button class="chip ${tab===k?"on":""}" data-t="${k}">${l}</button>`).join("");
@@ -375,7 +379,7 @@ $("#formR").addEventListener("submit",async e=>{e.preventDefault();
 // ---- list actions
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;const D=t.dataset;const find=id=>items.find(i=>i.id===id);
-  if("f" in D&&t.classList.contains("chip")&&D.f!==undefined&&!D.t){filter=filter===D.f?"":D.f;render();return}
+  if("f" in D&&(t.classList.contains("chip")||t.classList.contains("city"))&&D.f!==undefined&&!D.t){filter=filter===D.f?"":D.f;render();return}
   if(D.t){tab=D.t;render();return}
   if(D.e){openForm(find(D.e));return}
   if(D.tq){const it={...find(D.tq)};it.quote=!it.quote;it.quoteDate=it.quote?today():"";await saveItem(it);toast(it.quote?"견적 보냄으로 표시":"견적 안 보냄으로 표시");return}
@@ -576,7 +580,7 @@ function sRender(){
     regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];ks.forEach(k=>known.add(k));
       const un=r.gus.length&&cnt(r.sido)?chip(r.sido,"구 미정"):"";if(un)known.add(r.sido);
       const n=ks.reduce((a,k)=>a+cnt(k),0)+(r.gus.length?cnt(r.sido):0);
-      return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?chip("@"+r.sido,"전체")+r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}${un}</div></div>`}).join("")+
+      return`<div class="grp ${sFilter==="@"+r.sido?"on":""}"><h3><button class="city" data-sf="@${esc(r.sido)}">${esc(r.sido)} 전체 보기</button><span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):""}${un}</div></div>`}).join("")+
     (()=>{const o=[...new Set(all.map(sKeyOf))].filter(k=>!known.has(k));return o.length?`<div class="grp"><h3>기타<span>${o.reduce((a,k)=>a+cnt(k),0)}곳</span></h3><div class="chips">${o.map(k=>chip(k,k)).join("")}</div></div>`:""})();
   const T=[["all","전체"],["good","반응 좋음"],["pe","체육부장 좋음"],["rev","재방문 추천"],["bad","나쁨"],["none","기록 없음"]];
   $("#sTabs").innerHTML=T.map(([k,l])=>`<button class="chip ${sTab===k?"on":""}" data-st="${k}">${l}</button>`).join("");
