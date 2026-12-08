@@ -1,9 +1,10 @@
 /**
  * 학교 정보·견적 관리 — 구글 시트 저장소
  *
- * 이 코드는 구글 시트(확장 프로그램 → Apps Script)에 붙여 넣어 씁니다.
+ * script.google.com → 새 프로젝트 에 붙여 넣어 씁니다. (시트의 확장 프로그램 → Apps Script 도 됩니다)
  * 1) 위쪽 함수 선택에서 setup 을 고르고 ▶ 실행 → 권한 허용
- *    → 실행 로그에 나온 "비밀코드"를 적어 두세요.
+ *    → 구글 시트 "학교관리 데이터"가 자동으로 만들어지고,
+ *      실행 로그에 시트 주소와 "비밀코드"가 나옵니다.
  * 2) 배포 → 새 배포 → 유형: 웹 앱
  *    다음 사용자 인증 정보로 실행: 나 / 액세스 권한이 있는 사용자: 모든 사용자
  *    → 나온 웹 앱 URL(…/exec)을 앱 첫 화면에 넣으세요.
@@ -28,7 +29,7 @@ function row_(col, d) {
 function sheet_(col) {
   var t = TABS[col];
   if (!t) throw new Error('알 수 없는 목록: ' + col);
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = book_();
   var sh = ss.getSheetByName(t.name);
   if (!sh) {
     sh = ss.insertSheet(t.name);
@@ -40,6 +41,16 @@ function sheet_(col) {
   return sh;
 }
 
+function book_() {
+  var a = SpreadsheetApp.getActiveSpreadsheet();
+  if (a) return a;                                   // 시트에 붙여 넣은 경우
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty('SHEET_ID');
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
+  var ss = SpreadsheetApp.create('학교관리 데이터');   // 따로 만든 프로젝트면 시트를 새로 만듦
+  p.setProperty('SHEET_ID', ss.getId());
+  return ss;
+}
+
 function setup() {
   Object.keys(TABS).forEach(sheet_);
   var p = PropertiesService.getScriptProperties();
@@ -49,6 +60,9 @@ function setup() {
     p.setProperty('APP_KEY', key);
   }
   folder_();
+  var ss = book_(), first = ss.getSheets()[0];
+  if (ss.getSheets().length > 3 && first.getLastRow() === 0 && first.getName() !== TABS.schools.name) ss.deleteSheet(first);  // 빈 기본 탭 정리
+  Logger.log('시트 주소: ' + ss.getUrl());
   Logger.log('비밀코드: ' + key);
   return key;
 }
