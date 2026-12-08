@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>학교 정보·견적 관리</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#141210">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="학교관리">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 현장 사무실의 업무 대장 — 짧고 단단하게, 한눈에 미발송이 보이게
+   IDEA: 벽에 붙은 지역별 견적 관리판 + 발송 대장
+   PICTURE: 시·구 칩으로 된 지역 보드, 그 아래 학교별 카드 대장
+   COLOUR and TYPE: stone 바탕, 검정 글자, 벽돌색 경고, 흰 카드 / IBM Plex Sans KR
+   LAYOUT: 경고 → 지역 보드 → 필터 → 대장, 폰에서 한 열 */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#eeeae4);--card:light-dark(#fff,#221f1c);--line:light-dark(#cfcac2,#3a3531);--mute:light-dark(#6b645c,#a39b91);--brick:#c8371e;--brickbg:light-dark(#fbe9e5,#3a1d16);--ok:light-dark(#1d6b3a,#6fd39a);--okbg:light-dark(#e3f2e8,#17301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1000px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) max(4vw,14px) calc(96px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:10px}
+h1{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+.sub{color:var(--mute);font-size:13px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);cursor:pointer;font-weight:500}
+button.pri{background:var(--ink);color:var(--bg)}
+button.warn{background:var(--brick);border-color:var(--brick);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+h2{font-size:20px;margin:26px 0 10px}
+.alerts{margin-top:16px;display:grid;gap:10px}
+.alert{background:var(--brickbg);border:2px solid var(--brick);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.alert b{color:var(--brick)}
+.alert .btns{display:flex;gap:8px;flex-wrap:wrap}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px}
+.grp{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.grp h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between}
+.grp h3 span{color:var(--mute);font-weight:400;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .n{font-size:13px;opacity:.7}
+.chip .d{width:8px;height:8px;border-radius:50%;background:var(--brick)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 10px}
+.bar input{flex:1 1 200px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.stat{background:var(--card);border-radius:10px;padding:8px 12px;border:1.5px solid var(--line)}
+.stat b{display:block;font-size:26px;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hot b{color:var(--brick)}
+.list{display:grid;gap:10px}
+.item{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.item.late{border-color:var(--brick);border-width:2px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.school{font-size:18px;font-weight:700;line-height:1.3}
+.reg{font-size:13px;color:var(--mute)}
+.rows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.cell{border-top:1px solid var(--line);padding-top:6px}
+.cell .k{font-size:13px;color:var(--mute)}
+.yn{min-height:36px;padding:0 12px;border-radius:8px;font-size:15px;font-weight:700;border:1.5px solid var(--line);background:transparent}
+.yn.y{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.yn.n{background:var(--brickbg);color:var(--brick);border-color:var(--brick)}
+.dt{font-size:13px;color:var(--mute);white-space:nowrap;display:block;margin-top:2px}
+.cell a{color:inherit;font-size:14px;word-break:break-all}
+.memo{font-size:14px;color:var(--mute);margin-top:8px}
+.tag{font-size:13px;padding:2px 8px;border-radius:6px;background:var(--brick);color:#fff;white-space:nowrap}
+.edit{min-height:36px;padding:0 10px;font-size:14px;border-color:var(--line)}
+.empty{text-align:center;color:var(--mute);padding:36px 12px;border:1.5px dashed var(--line);border-radius:12px}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+.fab{position:fixed;right:max(4vw,14px);bottom:calc(18px + env(safe-area-inset-bottom));min-height:56px;padding:0 22px;border-radius:999px;font-size:17px;box-shadow:0 6px 20px #0004}
+.ov{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.ov.show{display:flex}
+.sheet{background:var(--bg);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px 16px 24px}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:16px}}
+.sheet h2{margin:0 0 12px}
+label.f{display:block;margin-bottom:12px;font-size:14px;color:var(--mute)}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:4px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--card);color:var(--ink)}
+fieldset{border:1.5px solid var(--line);border-radius:12px;margin:0 0 12px;padding:10px 12px}
+legend{font-weight:700;padding:0 4px}
+.seg{display:flex;gap:6px;margin:6px 0}
+.seg button{flex:1;min-height:40px}
+.seg button.on.y{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.seg button.on.n{background:var(--brickbg);color:var(--brick);border-color:var(--brick)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;margin:8px 0}
+.chk input{width:22px;height:22px}
+.act{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:10}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+[hidden]{display:none!important}
+.setup{max-width:480px;margin:10vh auto 0;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px 16px}
+.setup h2{margin:0 0 6px}.setup p{color:var(--mute);font-size:14px;margin:0 0 14px}
+.syncbtn{min-height:36px;padding:0 10px;font-size:14px;border-color:var(--line)}
+.pages{display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap}
+.pages a{min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:700}
+.pages a.on{background:var(--ink);color:var(--bg)}
+.cmd{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:16px}
+.cmd label{font-weight:700;display:block;margin-bottom:6px}
+.cmd textarea{width:100%;min-height:76px;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);resize:vertical}
+.cmd .row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:8px}
+.cmd .row .note{margin:0}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:15px}
+.msg.ok{background:var(--okbg);color:var(--ok)}.msg.bad{background:var(--brickbg);color:var(--brick)}
+.msg.small{font-size:14px;color:var(--mute);background:transparent;padding:4px 0;max-height:260px;overflow:auto}
+.msg+.chips{margin-top:8px}
+.item.good{border-color:var(--ok)}
+.people{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;font-size:15px}
+.people i{font-style:normal;color:var(--mute);font-size:13px;margin-right:4px}
+.rts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.rt{font-size:13px;padding:3px 9px;border-radius:6px;font-weight:700;white-space:nowrap}
+.rt.g{background:var(--okbg);color:var(--ok)}.rt.b{background:var(--brickbg);color:var(--brick)}.rt.m{background:light-dark(#f3ead2,#3a321c);color:light-dark(#7a5a00,#e6c46a)}
+.lg{min-height:32px;padding:0 10px;font-size:13px;border-color:var(--line);font-weight:400}
+.log{margin:8px 0 0;padding-left:18px;font-size:14px}.log li{margin:3px 0}.log b{font-weight:500;color:var(--mute);margin-right:6px}
+.seg button.on.m{background:light-dark(#f3ead2,#3a321c);color:light-dark(#7a5a00,#e6c46a);border-color:#b08a2e}
+@media(max-width:600px){.cmd .row{flex-direction:column;align-items:stretch}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rows{grid-template-columns:1fr}.cell{display:flex;justify-content:space-between;align-items:center;gap:8px}.cell .dt{text-align:right}}
+</style>
+</head>
+<body>
+<form class="setup" id="setup" hidden>
+  <h2>처음 연결</h2>
+  <p>구글 시트에서 받은 비밀코드를 한 번만 넣으면, 다음부터는 바로 열립니다.</p>
+  <label class="f" id="suUrlBox">구글 시트 웹 앱 주소 (…/exec)<input id="suUrl" inputmode="url" autocomplete="off"></label>
+  <label class="f">비밀코드<input id="suKey" autocomplete="off" required></label>
+  <div class="act"><span class="note" id="suMsg"></span><button class="pri">연결</button></div>
+</form>
+<div class="wrap" id="main">
+<header>
+  <div><h1>학교 정보·견적 관리</h1><div class="sub" id="status">불러오는 중…</div></div>
+  <span style="display:flex;gap:6px"><button id="sync" class="syncbtn" title="새로 불러오기">↻ 새로고침</button><button id="addRegion" class="edit">+ 지역 추가</button></span>
+</header>
+<nav class="pages" aria-label="페이지"><a href="#schools" id="navS" class="on">학교 정보 관리</a><a href="#drawings" id="navD">견적·도면 관리</a></nav>
+<section id="pSchools">
+<div class="cmd">
+  <label for="sCmd">방문 기록 · 이름 입력</label>
+  <textarea id="sCmd" placeholder="영통초 교장은 별로였지만 체육부장은 반응 좋음, 다음에 또 방문"></textarea>
+  <div class="row"><p class="note">맨 앞에 학교 이름을 쓰세요. ‘교장 홍길동 행정실장 김철수’, ‘체육부장 반응 좋음’도 알아듣고, 여러 줄을 한꺼번에 붙여 넣어도 됩니다. Ctrl+Enter로 저장.</p><button class="pri" id="sSend" type="button">저장</button></div>
+  <div id="sResult"></div>
+</div>
+<div class="stats" id="sStats"></div>
+<h2>지역</h2>
+<div class="board" id="sBoard"></div>
+<div class="bar">
+  <input id="sQ" type="search" placeholder="학교·기관·교장·행정실장·메모 검색" aria-label="학교 검색">
+  <div class="tabs" id="sTabs"></div>
+</div>
+<div class="list" id="sList"></div>
+</section>
+<section id="pDrawings" hidden>
+<div class="alerts" id="alerts"></div>
+<div class="stats" id="stats"></div>
+<h2>지역</h2>
+<div class="board" id="board"></div>
+<div class="bar">
+  <input id="q" type="search" placeholder="학교·기관 이름 검색" aria-label="학교 이름 검색">
+  <div class="tabs" id="tabs"></div>
+</div>
+<div class="list" id="list"></div>
+</section>
+</div>
+<button class="fab pri" id="add" hidden>+ 견적 등록</button>
+<button class="fab pri" id="sAdd">+ 학교·기관 추가</button>
+
+<div class="ov" id="ov"><form class="sheet" id="form">
+  <h2 id="ftitle">학교 등록</h2>
+  <label class="f">지역<select id="fRegion" required></select></label>
+  <label class="f">학교·기관 이름<input id="fSchool" required list="nameList" placeholder="예: 봉천초등학교, 국립서울현충원"></label><datalist id="nameList"></datalist>
+  <fieldset><legend>견적서</legend>
+    <div class="seg" data-k="quote"><button type="button" class="y" data-v="1">보냄</button><button type="button" class="n" data-v="0">안 보냄</button></div>
+    <label class="f">견적 보낸 날<input id="fQuoteDate" type="date"></label>
+  </fieldset>
+  <fieldset><legend>도면</legend>
+    <label class="f">도면·사진 (PDF·이미지·CAD, 사진은 바로 촬영도 가능)<input id="fFile" type="file"></label>
+    <div class="note" id="fFileNow"></div>
+    <label class="f">도면 등록일<input id="fDrawDate" type="date"></label>
+  </fieldset>
+  <fieldset><legend>학교에 메일</legend>
+    <div class="seg" data-k="mail"><button type="button" class="y" data-v="1">보냄</button><button type="button" class="n" data-v="0">안 보냄</button></div>
+    <label class="f">메일 보낸 날<input id="fMailDate" type="date"></label>
+    <label class="chk"><input type="checkbox" id="fCal"> 7일 뒤에도 안 보냈으면 구글 캘린더로 알림</label>
+  </fieldset>
+  <label class="f">메모<textarea id="fMemo" rows="2" placeholder="담당자, 금액 등"></textarea></label>
+  <div class="act"><button type="button" id="fDel" class="warn">삭제</button><span style="display:flex;gap:8px"><button type="button" id="fCancel">취소</button><button class="pri" id="fSave">저장</button></span></div>
+</form></div>
+
+<div class="ov" id="ovR"><form class="sheet" id="formR">
+  <h2>지역 추가</h2>
+  <label class="f">시 (예: 서울, 수원시, 성남시)<input id="rSido" required list="sidoList"></label>
+  <datalist id="sidoList"></datalist>
+  <label class="f">구 (없으면 비워두세요)<input id="rGu" placeholder="예: 서초구"></label>
+  <div class="act"><span></span><span style="display:flex;gap:8px"><button type="button" id="rCancel">취소</button><button class="pri">추가</button></span></div>
+</form></div>
+<div class="ov" id="sov"><form class="sheet" id="sform">
+  <h2 id="sfTitle">학교 추가</h2>
+  <label class="f">지역<select id="sfRegion"></select></label>
+  <label class="f">학교·기관 이름<input id="sfName" required placeholder="예: 영통초, 국립서울현충원"></label>
+  <label class="f">구분<select id="sfLevel"><option value="">선택 안 함</option><option>초등학교</option><option>중학교</option><option>고등학교</option><option>특수학교</option><option>공공기관</option><option>기타</option></select></label>
+  <label class="f">교장<input id="sfP" autocomplete="off"></label>
+  <label class="f">행정실장<input id="sfA" autocomplete="off"></label>
+  <fieldset><legend>반응</legend><div class="seg" data-sk="react"><button type="button" class="y" data-v="좋음">좋음</button><button type="button" class="m" data-v="보통">보통</button><button type="button" class="n" data-v="나쁨">나쁨</button></div></fieldset>
+  <fieldset><legend>체육부장 반응</legend><div class="seg" data-sk="pe"><button type="button" class="y" data-v="좋음">좋음</button><button type="button" class="m" data-v="보통">보통</button><button type="button" class="n" data-v="나쁨">나쁨</button></div></fieldset>
+  <fieldset><legend>재방문</legend><div class="seg" data-sk="rev"><button type="button" class="y" data-v="추천">추천</button><button type="button" class="n" data-v="보류">보류</button></div></fieldset>
+  <label class="f">새 방문 기록 (선택)<textarea id="sfMemo" rows="2" placeholder="오늘 있었던 일"></textarea></label>
+  <div class="act"><button type="button" id="sfDel" class="warn">삭제</button><span style="display:flex;gap:8px"><button type="button" id="sfCancel">취소</button><button class="pri">저장</button></span></div>
+</form></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const BASE=[
+ {sido:"군포시",gus:[]},
+ {sido:"의왕시",gus:[]},
+ {sido:"안양시",gus:["만안구","동안구"]},
+ {sido:"과천시",gus:[]},
+ {sido:"수원시",gus:["장안구","권선구","팔달구","영통구"]},
+ {sido:"서울",gus:["관악구","동작구"]}
+];
+const CAL="Google Calendar";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>fmt(new Date());
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return fmt(d)};
+const since=s=>Math.round((parse(today())-parse(s))/864e5);
+const kdate=s=>{if(!s)return"";const[y,m,d]=s.split("-");return`${y.slice(2)}.${m}.${d}`};
+const key=(sido,gu)=>gu?`${sido} ${gu}`:sido;
+const late=it=>it.drawDate&&!it.mail&&since(it.drawDate)>=7;
+const nagging=it=>late(it)&&!(it.snooze&&it.snooze>today());
+
+let items=[],extra=[],filter="",tab="all",editing=null,formState={quote:false,mail:false};
+let db=null,uid=null,assets=true,mcp=true,mode="loading";
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2600)}
+function regions(){
+  const g=BASE.map(r=>({sido:r.sido,gus:[...r.gus]}));
+  for(const e of extra){let r=g.find(x=>x.sido===e.sido);if(!r){r={sido:e.sido,gus:[]};g.push(r)}if(e.gu&&!r.gus.includes(e.gu))r.gus.push(e.gu)}
+  return g;
+}
+function regionKeys(){return regions().flatMap(r=>r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido])}
+
+function render(){
+  sRender();
+  const all=items;
+  // alerts
+  const nag=all.filter(nagging).sort((a,b)=>a.drawDate.localeCompare(b.drawDate));
+  $("#alerts").innerHTML=nag.map(it=>`<div class="alert"><div><b>학교에 이거 보내셨나요?</b><br>${esc(it.region)} · <strong>${esc(it.school)}</strong> — 도면 등록 ${since(it.drawDate)}일째, 메일 미발송</div><div class="btns"><button class="pri" data-sent="${esc(it.id)}">예, 보냈어요</button><button data-snooze="${esc(it.id)}">아직 (내일 다시)</button></div></div>`).join("");
+  // stats
+  const c={t:all.length,q:all.filter(i=>i.quote).length,nm:all.filter(i=>i.drawDate&&!i.mail).length,l:all.filter(late).length};
+  $("#stats").innerHTML=`<div class="stat"><b>${c.t}</b><span>전체</span></div><div class="stat"><b>${c.q}</b><span>견적 보냄</span></div><div class="stat"><b>${c.nm}</b><span>메일 안 보냄</span></div><div class="stat ${c.l?"hot":""}"><b>${c.l}</b><span>7일 넘음</span></div>`;
+  // board
+  const cnt=k=>all.filter(i=>i.region===k).length, lc=k=>all.some(i=>i.region===k&&late(i));
+  const chip=(k,label)=>`<button class="chip ${filter===k?"on":""}" data-f="${esc(k)}">${esc(label)}<span class="n">${cnt(k)}</span>${lc(k)?'<i class="d" title="7일 넘은 미발송"></i>':""}</button>`;
+  $("#board").innerHTML=`<div class="grp"><h3>전체<span>${all.length}곳</span></h3><div class="chips"><button class="chip ${filter===""?"on":""}" data-f="">모든 지역</button></div></div>`+
+   regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];const n=ks.reduce((s,k)=>s+cnt(k),0);
+    return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}</div></div>`}).join("");
+  // tabs
+  const T=[["all","전체"],["late","7일 넘음"],["nomail","메일 안 보냄"],["noquote","견적 안 보냄"]];
+  $("#tabs").innerHTML=T.map(([k,l])=>`<button class="chip ${tab===k?"on":""}" data-t="${k}">${l}</button>`).join("");
+  // list
+  const q=$("#q").value.trim();
+  let L=all.filter(i=>(!filter||i.region===filter)&&(!q||i.school.includes(q)));
+  if(tab==="late")L=L.filter(late);if(tab==="nomail")L=L.filter(i=>!i.mail);if(tab==="noquote")L=L.filter(i=>!i.quote);
+  const RK=regionKeys(),ri=r=>{const i=RK.indexOf(r);return i<0?999:i};
+  L.sort((a,b)=>(late(b)-late(a))||ri(a.region)-ri(b.region)||String(a.region).localeCompare(String(b.region),"ko")||a.school.localeCompare(b.school,"ko"));
+  if(mode==="loading"){$("#list").innerHTML='<div class="empty">불러오는 중…</div>';return}
+  $("#list").innerHTML=L.length?L.map(it=>{
+    const draw=it.drawName?(it.drawUrl?`<a href="${esc(it.drawUrl)}" target="_blank" rel="noopener">${esc(it.drawName)}</a>`:esc(it.drawName)):'<span class="dt">파일 없음</span>';
+    return`<div class="item ${late(it)?"late":""}">
+     <div class="top"><div><div class="school">${esc(it.school)}</div><div class="reg">${esc(it.region||"지역 미정")}</div></div>
+     <div style="display:flex;gap:6px;align-items:center">${late(it)?`<span class="tag">D+${since(it.drawDate)}</span>`:""}<button class="edit" data-e="${esc(it.id)}">수정</button></div></div>
+     <div class="rows">
+      <div class="cell"><span class="k">견적</span><span><button class="yn ${it.quote?"y":"n"}" data-tq="${esc(it.id)}">${it.quote?"YES":"NO"}</button><span class="dt">${it.quote&&it.quoteDate?kdate(it.quoteDate)+" 보냄":""}</span></span></div>
+      <div class="cell"><span class="k">도면</span><span>${draw}<span class="dt">${it.drawDate?kdate(it.drawDate)+" 등록":""}</span></span></div>
+      <div class="cell"><span class="k">학교 메일</span><span><button class="yn ${it.mail?"y":"n"}" data-tm="${esc(it.id)}">${it.mail?"YES":"NO"}</button><span class="dt">${it.mail&&it.mailDate?kdate(it.mailDate)+" 보냄":(it.calId?"알림 예약됨":"")}</span></span></div>
+     </div>${it.memo?`<div class="memo">${esc(it.memo)}</div>`:""}</div>`}).join("")
+   :`<div class="empty">${all.length?"조건에 맞는 학교가 없습니다.":"아직 등록된 학교가 없습니다.<br>아래 ‘+ 학교 등록’을 눌러 시작하세요."}</div>`;
+}
+
+// ---- storage
+const LS="quoteApp.items.v1",LSR="quoteApp.regions.v1";
+function lsLoad(){try{items=JSON.parse(localStorage.getItem(LS)||"[]");extra=JSON.parse(localStorage.getItem(LSR)||"[]")}catch(e){items=[];extra=[]}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(items));localStorage.setItem(LSR,JSON.stringify(extra))}catch(e){}}
+async function saveItem(it){
+  it.updated=new Date().toISOString();
+  const i=items.findIndex(x=>x.id===it.id);if(i>=0)items[i]=it;else items.push(it);render();
+  await put("items",[it]);
+}
+async function removeItem(it){
+  items=items.filter(x=>x.id!==it.id);render();
+  await del("items",[it.id]);
+}
+
+// ---- calendar (구글 시트 스크립트가 본인 구글 캘린더에 직접 만듦)
+async function makeAlarm(it){
+  let day=addDays(it.drawDate,7);if(day<=today())day=addDays(today(),1);
+  try{
+    const r=await apiPost({action:"alarm",date:day,title:`[메일 확인] ${it.school} 도면 보내셨나요?`,
+      desc:`지역: ${it.region}\n이름: ${it.school}\n도면 등록일: ${it.drawDate}\n견적: ${it.quote?"보냄 "+(it.quoteDate||""):"안 보냄"}\n\n학교에 도면 메일을 보냈다면 앱에서 '메일 YES'로 바꿔 주세요.`});
+    it.calId=r.id||"made";it.calDay=day;await saveItem(it);toast(`${kdate(day)} 오전 9시 알림을 예약했습니다`);
+  }catch(e){toast("캘린더 알림을 만들지 못했습니다")}
+}
+async function dropAlarm(it){
+  if(!it.calId)return;const id=it.calId;delete it.calId;delete it.calDay;
+  if(id!=="made"){try{await apiPost({action:"unalarm",id})}catch(e){}}
+}
+
+// ---- form
+function fillRegions(sel){
+  const opt=regions().map(r=>r.gus.length?`<optgroup label="${esc(r.sido)}">${r.gus.map(g=>`<option value="${esc(key(r.sido,g))}">${esc(key(r.sido,g))}</option>`).join("")}</optgroup>`:`<option value="${esc(r.sido)}">${esc(r.sido)}</option>`).join("");
+  $("#fRegion").innerHTML=opt;if(sel)$("#fRegion").value=sel;
+}
+function setSeg(k,v){formState[k]=v;document.querySelectorAll(`.seg[data-k=${k}] button`).forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===v))}
+function openForm(it){
+  editing=it||null;fillRegions(it?it.region:(filter||""));
+  $("#nameList").innerHTML=schools.map(x=>`<option value="${esc(x.name)}">`).join("");
+  $("#ftitle").textContent=it?"견적·도면 수정":"견적 등록";
+  $("#fSchool").value=it?it.school:"";$("#fQuoteDate").value=it?.quoteDate||"";$("#fDrawDate").value=it?.drawDate||"";$("#fMailDate").value=it?.mailDate||"";$("#fMemo").value=it?.memo||"";
+  $("#fFile").value="";$("#fFileNow").textContent=it&&it.drawName?"현재 파일: "+it.drawName+" (새 파일을 고르면 바뀝니다)":"사진·파일은 구글 드라이브 ‘학교관리 도면’ 폴더에 저장됩니다";
+  let cal=true;try{cal=localStorage.getItem("quoteApp.cal")!=="0"}catch(e){}
+  $("#fCal").checked=cal;$("#fCal").disabled=!mcp;
+  setSeg("quote",!!it?.quote);setSeg("mail",!!it?.mail);
+  $("#fDel").style.visibility=it?"visible":"hidden";
+  $("#ov").classList.add("show");setTimeout(()=>$("#fSchool").focus(),50);
+}
+const closeForm=()=>$("#ov").classList.remove("show");
+document.querySelectorAll(".seg").forEach(s=>s.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const k=s.dataset.k,v=b.dataset.v==="1";setSeg(k,v);
+  const d=k==="quote"?$("#fQuoteDate"):$("#fMailDate");if(v&&!d.value)d.value=today();}));
+$("#form").addEventListener("submit",async e=>{
+  e.preventDefault();const btn=$("#fSave");btn.disabled=true;
+  try{
+    const it=editing?{...editing}:{id:"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:today()};
+    it.region=$("#fRegion").value;it.school=$("#fSchool").value.trim();
+    it.quote=formState.quote;it.quoteDate=it.quote?($("#fQuoteDate").value||today()):"";
+    it.mail=formState.mail;it.mailDate=it.mail?($("#fMailDate").value||today()):"";
+    it.memo=$("#fMemo").value.trim();
+    const f=$("#fFile").files[0];
+    if(f){it.drawName=f.name;delete it.drawAsset;
+      delete it.drawUrl;try{toast("파일 올리는 중…");const a=await uploadFile(f,it.school);it.drawUrl=a.url;it.drawName=a.name}catch(err){toast(err.message==="big"?"30MB가 넘는 파일은 올릴 수 없습니다 — 이름만 기록합니다":"파일 업로드 실패 — 이름만 기록합니다")}
+      if(!$("#fDrawDate").value)$("#fDrawDate").value=today()}
+    it.drawDate=$("#fDrawDate").value||"";
+    if(!it.school)return;
+    const wantCal=$("#fCal").checked;try{localStorage.setItem("quoteApp.cal",wantCal?"1":"0")}catch(err){}
+    if(it.mail)await dropAlarm(it);
+    await saveItem(it);closeForm();toast("저장했습니다");
+    if(wantCal&&mcp&&it.drawDate&&!it.mail&&!it.calId)await makeAlarm(it);
+  }finally{btn.disabled=false}
+});
+$("#fCancel").onclick=closeForm;
+$("#fDel").onclick=async()=>{if(!editing)return;const b=$("#fDel");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="정말 삭제?";setTimeout(()=>{b.dataset.c="";b.textContent="삭제"},3000);return}
+  b.dataset.c="";b.textContent="삭제";const it=editing;await dropAlarm(it);await removeItem(it);closeForm();toast("삭제했습니다")};
+$("#ov").addEventListener("click",e=>{if(e.target.id==="ov")closeForm()});
+$("#add").onclick=()=>openForm(null);
+
+// ---- region add
+$("#addRegion").onclick=()=>{$("#sidoList").innerHTML=regions().map(r=>`<option value="${esc(r.sido)}">`).join("");$("#rSido").value="";$("#rGu").value="";$("#ovR").classList.add("show");$("#rSido").focus()};
+$("#rCancel").onclick=()=>$("#ovR").classList.remove("show");
+$("#formR").addEventListener("submit",async e=>{e.preventDefault();
+  const sido=$("#rSido").value.trim(),gu=$("#rGu").value.trim();if(!sido)return;
+  if(regionKeys().includes(key(sido,gu))){toast("이미 있는 지역입니다");return}
+  const r={id:"r"+Date.now().toString(36),sido,gu};extra.push(r);render();$("#ovR").classList.remove("show");toast(key(sido,gu)+" 추가");
+  await put("regions",[r]);
+});
+
+// ---- list actions
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const D=t.dataset;const find=id=>items.find(i=>i.id===id);
+  if("f" in D&&t.classList.contains("chip")&&D.f!==undefined&&!D.t){filter=filter===D.f?"":D.f;render();return}
+  if(D.t){tab=D.t;render();return}
+  if(D.e){openForm(find(D.e));return}
+  if(D.tq){const it={...find(D.tq)};it.quote=!it.quote;it.quoteDate=it.quote?today():"";await saveItem(it);toast(it.quote?"견적 보냄으로 표시":"견적 안 보냄으로 표시");return}
+  if(D.tm||D.sent){const it={...find(D.tm||D.sent)};it.mail=D.sent?true:!it.mail;it.mailDate=it.mail?today():"";
+    if(it.mail)await dropAlarm(it);await saveItem(it);toast(it.mail?"메일 보냄으로 표시":"메일 안 보냄으로 표시");
+    if(!it.mail&&it.drawDate&&mcp&&!it.calId){let c=true;try{c=localStorage.getItem("quoteApp.cal")!=="0"}catch(x){}if(c)await makeAlarm(it)}return}
+  if(D.snooze){const it={...find(D.snooze)};it.snooze=addDays(today(),1);await saveItem(it);toast("내일 다시 물어볼게요");return}
+});
+$("#q").addEventListener("input",render);
+
+// ==== 학교 정보 관리 (1페이지) ====
+const SURNAMES="김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예봉경사부가복태목형피두감음빈동온호범좌갈탄라란량려로뢰리묘미빙삼상수순시아애야엽영옹요운자저점종준창초판팽평포풍필학해화환후흥단견승묵간낭당대돈";
+const COMPOUND_SURNAMES=["남궁","제갈","황보","선우","독고","사공","서문","동방"];
+const NOT_NAMES=/^(반응|부재|면담|미팅|통화|출장|회의|연락|소개|인사|안내|정보|방문|계심|있음|없음|전화|선생|교감|교사|실장|님|공석|직무|대행|대리|미정|확인|만남|만났|이름|성함|성명|발령|부임|인사말|선생님|실에|실은|실로|실의|님은|님이|님께|님과|이번|새로|변경|교체|정년|퇴임|바뀜|바뀌|오늘|어제|내일|다음|아주|매우|정말|너무)/;
+function parseCommand_(text, index) {
+  const tokens = text.split(/\s+/);
+  const hints = [];
+  for (let i = 0; i < Math.min(tokens.length, 4); i++) {
+    const tok = tokens[i].replace(/[,.:;!?~·]+$/, '');
+    let cands = matchSchool_(tok, index);
+    if (!cands.length) {                       // "영통초는", "영통초에서" 같은 조사 제거
+      const stripped = tok.replace(/(에서|에는|에선|은|는|이|가|에|의|도)$/, '');
+      if (stripped !== tok) cands = matchSchool_(stripped, index);
+    }
+    if (cands.length) {
+      hints.forEach(function (h) {
+        cands = cands.filter(function (s) { return matchesRegion_(s, h); });   // 지역을 적었으면 그 지역 학교만
+      });
+      const rest = text.slice(text.indexOf(tokens[i]) + tokens[i].length).replace(/^[\s,.:;\-–—]+/, '').trim();
+      return { candidates: cands, memo: rest };
+    }
+    if (index.some(function (s) { return matchesRegion_(s, tok); })) hints.push(tok); else break;
+  }
+  return { candidates: [], memo: text };
+}
+function matchSchool_(tok, index) {
+  if (!tok || tok.length < 2) return [];
+  const full = expand_(tok);
+  let c = index.filter(function (s) { return s.name === tok || s.name === full || s.short === tok; });
+  // 정확히 일치하는 학교가 없으면 "○○영통초등학교"처럼 앞에 지역명이 붙은 학교를 찾음
+  if (!c.length) c = index.filter(function (s) { return s.name.slice(-full.length) === full; });
+  return c;
+}
+function expand_(t) {
+  if (/여중$/.test(t)) return t.slice(0, -1) + '자중학교';
+  if (/여고$/.test(t)) return t.slice(0, -1) + '자고등학교';
+  if (/초$/.test(t)) return t + '등학교';
+  if (/중$/.test(t)) return t + '학교';
+  if (/고$/.test(t)) return t + '등학교';
+  return t;
+}
+function shortName_(name) {
+  return name.replace(/여자중학교$/, '여중').replace(/여자고등학교$/, '여고').replace(/초등학교$/, '초').replace(/중학교$/, '중').replace(/고등학교$/, '고').replace(/학교$/, '');
+}
+function matchesRegion_(s, word) {
+  if (!word || word.length < 2) return false;
+  const w = word.replace(/(시|군|구)$/, '');
+  return s.sheet.indexOf(w) >= 0 || s.region.indexOf(w) >= 0 || s.address.indexOf(word) >= 0;
+}
+function detectRating_(m) {
+  if (/#나쁨|안\s?좋|별로|나쁨|나빴|부정적|냉담|거절|싫어/.test(m)) return '나쁨';
+  if (/#좋음|좋음|좋았|좋다|좋아|좋고|긍정|호응|만족|우호|반겨|환영/.test(m)) return '좋음';
+  if (/#보통|보통|무난|그저\s?그|애매/.test(m)) return '보통';
+  return '';
+}
+function detectRevisit_(m) {
+  if (/재방문\s*(불필요|보류|안|x|X)|다시\s*(안|갈\s*필요\s*없)|방문\s*(안\s*해도|불필요|보류)/.test(m)) return '보류';
+  if (/재방문|또\s*방문|다시\s*방문|또\s*가|다시\s*가|다음에\s*또|추가\s*방문/.test(m)) return '추천';
+  return '';
+}
+function isNamesOnly_(memo, names) {
+  let rest = memo.replace(/\([^)]*\)/g, ' ');   // (등록 없음), (행정과장) 같은 괄호 내용은 무시
+  [names.principal, names.admin].forEach(function (n) {
+    if (n) rest = rest.replace(new RegExp(n.split('').join('\\s?'), 'g'), ' ');
+  });
+  rest = rest.replace(/학교장|행정실장|교장|선생님|님|씨|은|는|이름|성함/g, ' ');
+  return !/[가-힣A-Za-z0-9]/.test(rest);
+}
+function looksLikeName_(n) {
+  if (!n || NOT_NAMES.test(n) || /(에|를|을|께|며|요|음|함|됨)$/.test(n)) return false;
+  if (n.length === 4) return COMPOUND_SURNAMES.indexOf(n.slice(0, 2)) >= 0;
+  return (n.length === 3 || n.length === 2) && SURNAMES.indexOf(n[0]) >= 0;
+}
+function detectNames_(text) {
+  return { principal: pickName_(text, '(?:학교장|(?:^|[^가-힣])교장)'), admin: pickName_(text, '행정실장') };
+}
+function splitRatings_(memo) {
+  const parts = String(memo).split(/[,.;!?\n]|그리고|지만|는데|인데|반면/);
+  const pe = [], school = [];
+  let who = 'school';
+  parts.forEach(function (p) {
+    if (/체육/.test(p)) who = 'pe';
+    else if (/교장|교감|행정실|선생님들|학교|전체|다른/.test(p)) who = 'school';
+    (who === 'pe' ? pe : school).push(p);
+  });
+  return { school: detectRating_(school.join(' ')), pe: detectRating_(pe.join(' ')) };
+}
+function pickName_(text, label) {
+  const pre = label + '(?:\\s*선생님|\\s*님)?\\s*(?:은|는|=|:|：)?\\s*';
+  const tries = [
+    new RegExp(pre + '([가-힣](?:\\s[가-힣]){2,3})(?=$|[^가-힣])', 'g'),           // "홍 길 동" 처럼 띄어 쓴 이름
+    new RegExp(pre + '([가-힣]{2,4}?)(?:선생님|님|씨)?(?=$|[^가-힣])', 'g')        // "홍길동", "홍길동님"
+  ];
+  for (let t = 0; t < tries.length; t++) {
+    let m;
+    while ((m = tries[t].exec(text))) {
+      const n = m[1].replace(/\s/g, '');
+      if (looksLikeName_(n)) return n;
+    }
+  }
+  return '';
+}
+
+let schools=[],sFilter="",sTab="all",sEditing=null,sPending=null,sOpenId=null,sForm={react:"",pe:"",rev:""};
+const SLS="quoteApp.schools.v1";
+const sPath=()=>"data/users/"+uid+"/lists/schools";
+const LEVEL={"초":"초등학교","중":"중학교","고":"고등학교"};
+function sLocal(){try{schools=JSON.parse(localStorage.getItem(SLS)||"[]")}catch(e){schools=[]}sRender()}
+function sLocalSave(){try{localStorage.setItem(SLS,JSON.stringify(schools))}catch(e){}}
+async function sSave(s){
+  s.updated=new Date().toISOString();
+  const i=schools.findIndex(x=>x.id===s.id);if(i>=0)schools[i]=s;else schools.push(s);
+  await put("schools",[s]);
+  if(i<0&&!items.some(x=>x.school===s.name&&x.region===s.region)){   // 새 학교·기관은 견적·도면 대장에도 자동으로 올림
+    const it={id:"d-"+s.id,region:s.region||"",school:s.name,quote:false,mail:false,created:today(),updated:new Date().toISOString()};
+    items.push(it);await put("items",[it]);render();
+  }
+}
+async function sRemove(s){schools=schools.filter(x=>x.id!==s.id);await del("schools",[s.id])}
+const sid=()=>"k"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sido=r=>String(r||"").split(" ")[0];
+function sIndex(){return schools.map(s=>({sheet:s.region||"",region:s.region||"",address:s.region||"",name:s.name,short:s.short||shortName_(s.name),code:s.id}))}
+function sInfo(name){
+  const n=String(name||"").replace(/\s/g,"");if(!n)return"";
+  const s=schools.find(x=>x.name===n||x.short===n||x.name===expand_(n));if(!s)return"";
+  const bits=[s.principal&&"교장 "+s.principal,s.admin&&"행정실장 "+s.admin,s.react&&"반응 "+s.react,s.pe&&"체육부장 "+s.pe].filter(Boolean);
+  return bits.length?`<div class="reg">${esc(bits.join(" · "))}</div>`:"";
+}
+
+// --- 명령 처리
+async function sCommand(text){
+  const lines=String(text).split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^\[.*\]$/.test(l)&&!/^#/.test(l));
+  if(!lines.length)return;
+  if(lines.length===1)return sShow([await sLine(lines[0])],lines);
+  const res=[];for(const l of lines){try{res.push(await sLine(l,true))}catch(e){res.push({st:"err",msg:"저장 실패"})}}
+  sShow(res,lines);
+}
+async function sLine(line,quiet){
+  const p=parseCommand_(line,sIndex());
+  if(p.candidates.length===1)return sApply(schools.find(s=>s.id===p.candidates[0].code),p.memo);
+  if(p.candidates.length>1)return{st:"amb",memo:p.memo,cands:p.candidates.map(c=>schools.find(s=>s.id===c.code)),msg:`같은 이름의 학교가 ${p.candidates.length}곳 있습니다. 앞에 지역을 붙이거나 아래에서 고르세요.`};
+  const first=line.split(/\s+/)[0].replace(/[,.:;!?~·]+$/,"");
+  return{st:"nf",first,line,msg:`‘${first}’을(를) 찾지 못했습니다. 맨 앞에 학교 이름을 쓰거나, 새 학교로 추가하세요.`};
+}
+async function sApply(s,memo){
+  s={...s,log:[...(s.log||[])]};
+  if(!memo)return{st:"info",s,msg:s.name+" 정보입니다."};
+  const n=detectNames_(memo),r=splitRatings_(memo),rev=detectRevisit_(memo),d=today();
+  if(n.principal)s.principal=n.principal;if(n.admin)s.admin=n.admin;
+  if(/교장|행정실장/.test(memo)&&isNamesOnly_(memo,n)){
+    if(!n.principal&&!n.admin)return{st:"skip",msg:"⏭ "+s.name+": 등록된 이름이 없어 건너뜀"};
+    await sSave(s);return{st:"ok",s,msg:`✅ ${s.name} 이름 저장 → 교장 ${s.principal||"-"}, 행정실장 ${s.admin||"-"}`};
+  }
+  if(r.school)s.react=r.school;if(r.pe)s.pe=r.pe;if(rev)s.revisit=rev;
+  s.memo=memo;s.last=d;s.log.unshift({d,t:memo});
+  await sSave(s);
+  const tags=[r.school&&"반응 "+r.school,r.pe&&"체육부장 "+r.pe,rev&&"재방문 "+rev,n.principal&&"교장 "+n.principal,n.admin&&"행정실장 "+n.admin].filter(Boolean);
+  return{st:"ok",s,msg:`✅ ${s.region||"지역 미정"} · ${s.name} 저장`+(tags.length?" ("+tags.join(", ")+")":"")};
+}
+function sShow(res,lines){
+  const el=$("#sResult");
+  if(res.length===1){
+    const r=res[0];sPending=r;
+    let h=`<div class="msg ${r.st==="ok"?"ok":r.st==="nf"||r.st==="err"?"bad":""}">${esc(r.msg)}</div>`;
+    if(r.st==="amb")h+=`<div class="chips">${r.cands.map(c=>`<button class="chip" data-spick="${esc(c.id)}">${esc(c.region||"지역 미정")} · ${esc(c.name)}</button>`).join("")}</div>`;
+    if(r.st==="nf")h+=`<div class="chips"><button class="chip" data-snew="1">+ ‘${esc(r.first)}’ 새 학교로 추가</button></div>`;
+    el.innerHTML=h;if(r.st==="ok"||r.st==="info"){$("#sCmd").value="";sFocus(r.s.id)}
+  }else{
+    const ok=res.filter(r=>r.st==="ok"||r.st==="skip").length;
+    el.innerHTML=`<div class="msg ${ok===res.length?"ok":"bad"}">${lines.length}줄 중 ${ok}줄 처리</div><div class="msg small">${res.map((r,i)=>esc((r.st==="ok"||r.st==="skip"?"":"⚠️ "+lines[i]+" → ")+r.msg)).join("<br>")}</div>`;
+    if(ok===res.length)$("#sCmd").value="";
+  }
+  sRender();
+}
+function sFocus(id){sOpenId=id;sRender();setTimeout(()=>{const e=document.getElementById("sc-"+id);if(e)e.scrollIntoView({block:"nearest",behavior:"smooth"})},60)}
+
+// --- 화면
+const sGood=v=>v==="좋음",sKeyOf=s=>s.region||"지역 미정";
+function sRender(){
+  if(!$("#sList"))return;
+  const all=schools;
+  const c={t:all.length,g:all.filter(s=>sGood(s.react)).length,p:all.filter(s=>sGood(s.pe)).length,r:all.filter(s=>s.revisit==="추천").length};
+  $("#sStats").innerHTML=`<div class="stat"><b>${c.t}</b><span>학교·기관</span></div><div class="stat"><b>${c.g}</b><span>반응 좋음</span></div><div class="stat"><b>${c.p}</b><span>체육부장 좋음</span></div><div class="stat"><b>${c.r}</b><span>재방문 추천</span></div>`;
+  const cnt=k=>all.filter(s=>sKeyOf(s)===k).length;
+  const chip=(k,l)=>`<button class="chip ${sFilter===k?"on":""}" data-sf="${esc(k)}">${esc(l)}<span class="n">${cnt(k)}</span></button>`;
+  const known=new Set();
+  $("#sBoard").innerHTML=`<div class="grp"><h3>전체<span>${all.length}곳</span></h3><div class="chips"><button class="chip ${sFilter===""?"on":""}" data-sf="">모든 지역</button></div></div>`+
+    regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];ks.forEach(k=>known.add(k));
+      const un=r.gus.length&&cnt(r.sido)?chip(r.sido,"구 미정"):"";if(un)known.add(r.sido);
+      const n=ks.reduce((a,k)=>a+cnt(k),0)+(r.gus.length?cnt(r.sido):0);
+      return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}${un}</div></div>`}).join("")+
+    (()=>{const o=[...new Set(all.map(sKeyOf))].filter(k=>!known.has(k));return o.length?`<div class="grp"><h3>기타<span>${o.reduce((a,k)=>a+cnt(k),0)}곳</span></h3><div class="chips">${o.map(k=>chip(k,k)).join("")}</div></div>`:""})();
+  const T=[["all","전체"],["good","반응 좋음"],["pe","체육부장 좋음"],["rev","재방문 추천"],["bad","나쁨"],["none","기록 없음"]];
+  $("#sTabs").innerHTML=T.map(([k,l])=>`<button class="chip ${sTab===k?"on":""}" data-st="${k}">${l}</button>`).join("");
+  const q=$("#sQ").value.trim();
+  let L=all.filter(s=>(!sFilter||sKeyOf(s)===sFilter)&&(!q||[s.name,s.region,s.principal,s.admin,s.memo].join(" ").includes(q)));
+  if(sTab==="good")L=L.filter(s=>sGood(s.react));if(sTab==="pe")L=L.filter(s=>sGood(s.pe));if(sTab==="rev")L=L.filter(s=>s.revisit==="추천");
+  if(sTab==="bad")L=L.filter(s=>s.react==="나쁨"||s.pe==="나쁨");if(sTab==="none")L=L.filter(s=>!(s.log||[]).length);
+  L.sort((a,b)=>sKeyOf(a).localeCompare(sKeyOf(b),"ko")||a.name.localeCompare(b.name,"ko"));
+  if(mode==="loading"){$("#sList").innerHTML='<div class="empty">불러오는 중…</div>';return}
+  const tag=(l,v)=>v?`<span class="rt ${v==="좋음"||v==="추천"?"g":v==="나쁨"||v==="보류"?"b":"m"}">${l} ${esc(v)}</span>`:"";
+  $("#sList").innerHTML=L.length?L.map(s=>{const log=s.log||[],open=sOpenId===s.id;
+    return`<div class="item ${s.react==="좋음"?"good":s.react==="나쁨"?"late":""}" id="sc-${esc(s.id)}">
+     <div class="top"><div><div class="school">${esc(s.name)}</div><div class="reg">${esc(s.region||"지역 미정")}${s.level?" · "+esc(s.level):""}</div></div>
+     <button class="edit" data-se="${esc(s.id)}">수정</button></div>
+     <div class="people"><span><i>교장</i> ${esc(s.principal||"—")}</span><span><i>행정실장</i> ${esc(s.admin||"—")}</span></div>
+     <div class="rts">${tag("반응",s.react)}${tag("체육부장",s.pe)}${tag("재방문",s.revisit)}${log.length?`<button class="lg" data-slog="${esc(s.id)}">기록 ${log.length}건 · ${esc(kdate(s.last||log[0].d))} ${open?"▲":"▼"}</button>`:""}</div>
+     ${s.memo&&!open?`<div class="memo">${esc(s.memo)}</div>`:""}
+     ${open?`<ol class="log">${log.map(x=>`<li><b>${esc(kdate(x.d))}</b> ${esc(x.t)}</li>`).join("")}</ol>`:""}</div>`}).join("")
+   :`<div class="empty">${all.length?"조건에 맞는 학교가 없습니다.":"아직 학교가 없습니다.<br>위 입력칸에 ‘영통초 교장 홍길동 행정실장 김철수’처럼 쓰거나 ‘+ 학교 추가’를 누르세요."}</div>`;
+}
+
+// --- 학교 폼
+function sRegionOpts(sel){
+  const o=regions().map(r=>r.gus.length?`<optgroup label="${esc(r.sido)}">${r.gus.map(g=>`<option value="${esc(key(r.sido,g))}">${esc(key(r.sido,g))}</option>`).join("")}<option value="${esc(r.sido)}">${esc(r.sido)} (구 미정)</option></optgroup>`:`<option value="${esc(r.sido)}">${esc(r.sido)}</option>`).join("");
+  $("#sfRegion").innerHTML=`<option value="">지역 미정</option>`+o;$("#sfRegion").value=sel||"";
+  if(sel&&$("#sfRegion").value!==sel){$("#sfRegion").insertAdjacentHTML("beforeend",`<option>${esc(sel)}</option>`);$("#sfRegion").value=sel}
+}
+function sSeg(k,v){sForm[k]=v;document.querySelectorAll(`#sform .seg[data-sk=${k}] button`).forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
+function sOpen(s,pre){
+  sEditing=s||null;pre=pre||{};
+  sRegionOpts(s?s.region:(pre.region??sFilter));
+  $("#sfTitle").textContent=s?"정보 수정":"학교·기관 추가";
+  $("#sfName").value=s?s.name:(pre.name||"");$("#sfLevel").value=s?.level||pre.level||"";
+  $("#sfP").value=s?.principal||pre.principal||"";$("#sfA").value=s?.admin||pre.admin||"";$("#sfMemo").value=pre.memo||"";
+  sSeg("react",s?.react||"");sSeg("pe",s?.pe||"");sSeg("rev",s?.revisit||"");
+  $("#sfDel").style.visibility=s?"visible":"hidden";
+  $("#sov").classList.add("show");setTimeout(()=>$("#sfName").focus(),50);
+}
+const sClose=()=>$("#sov").classList.remove("show");
+document.querySelectorAll("#sform .seg").forEach(g=>g.addEventListener("click",e=>{const b=e.target.closest("button");if(b)sSeg(g.dataset.sk,b.dataset.v===sForm[g.dataset.sk]?"":b.dataset.v)}));
+$("#sform").addEventListener("submit",async e=>{
+  e.preventDefault();const raw=$("#sfName").value.trim().replace(/\s/g,"");if(!raw)return;
+  const name=/학교$/.test(raw)?raw:expand_(raw);
+  if(!sEditing&&schools.some(x=>x.name===name&&x.region===$("#sfRegion").value)){toast("이미 등록된 학교입니다");return}
+  const s=sEditing?{...sEditing,log:[...(sEditing.log||[])]}:{id:sid(),created:today(),log:[]};
+  s.name=name;s.short=shortName_(name);s.region=$("#sfRegion").value;s.level=$("#sfLevel").value;
+  s.principal=$("#sfP").value.trim();s.admin=$("#sfA").value.trim();
+  s.react=sForm.react;s.pe=sForm.pe;s.revisit=sForm.rev;
+  const m=$("#sfMemo").value.trim();if(m){s.memo=m;s.last=today();s.log.unshift({d:today(),t:m})}
+  try{await sSave(s);sClose();toast("저장했습니다");sFocus(s.id)}catch(err){toast("저장 실패: 다시 시도해 주세요")}
+});
+$("#sfCancel").onclick=sClose;
+$("#sov").addEventListener("click",e=>{if(e.target.id==="sov")sClose()});
+$("#sfDel").onclick=async()=>{if(!sEditing)return;const b=$("#sfDel");if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="정말 삭제?";setTimeout(()=>{b.dataset.c="";b.textContent="삭제"},3000);return}
+  b.dataset.c="";b.textContent="삭제";try{await sRemove(sEditing);sClose();sRender();toast("삭제했습니다")}catch(err){toast("삭제 실패")}};
+$("#sAdd").onclick=()=>sOpen(null);
+$("#sSend").onclick=async()=>{const b=$("#sSend");b.disabled=true;try{await sCommand($("#sCmd").value)}catch(e){toast("저장 실패: 다시 시도해 주세요")}b.disabled=false};
+$("#sCmd").addEventListener("keydown",e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#sSend").click()}});
+$("#sQ").addEventListener("input",sRender);
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button");if(!t)return;const D=t.dataset;
+  if("sf" in D){sFilter=sFilter===D.sf?"":D.sf;sRender();return}
+  if(D.st){sTab=D.st;sRender();return}
+  if(D.se){sOpen(schools.find(s=>s.id===D.se));return}
+  if(D.slog){sOpenId=sOpenId===D.slog?null:D.slog;sRender();return}
+  if(D.spick&&sPending){const s=schools.find(x=>x.id===D.spick);sShow([await sApply(s,sPending.memo)],[""]);return}
+  if(D.snew&&sPending){const n=detectNames_(sPending.line),lv=sPending.first.slice(-1);
+    sOpen(null,{name:sPending.first,principal:n.principal,admin:n.admin,level:LEVEL[lv]||"",memo:/교장|행정실장/.test(sPending.line)&&isNamesOnly_(sPending.line.slice(sPending.first.length),n)?"":sPending.line.slice(sPending.first.length).trim()});return}
+});
+
+// --- 페이지 전환
+function route(){
+  const d=location.hash==="#drawings";
+  $("#pSchools").hidden=d;$("#pDrawings").hidden=!d;$("#add").hidden=!d;$("#sAdd").hidden=d;
+  $("#navS").classList.toggle("on",!d);$("#navD").classList.toggle("on",d);
+  $("#navS").setAttribute("aria-current",d?"false":"page");$("#navD").setAttribute("aria-current",d?"page":"false");
+}
+window.addEventListener("hashchange",route);route();
+
+// ---- 구글 시트 연결
+const API={url:"",key:""};
+try{API.url=localStorage.getItem("sm.url")||window.APP_URL||"";API.key=localStorage.getItem("sm.key")||""}catch(e){}
+const PEND="sm.pending",CACHE="sm.cache";
+let pending=[];try{pending=JSON.parse(localStorage.getItem(PEND)||"[]")}catch(e){}
+const savePend=()=>{try{localStorage.setItem(PEND,JSON.stringify(pending))}catch(e){}};
+const saveCache=()=>{try{localStorage.setItem(CACHE,JSON.stringify({schools,items,regions:extra}))}catch(e){}};
+async function apiGet(){
+  const r=await fetch(API.url+"?key="+encodeURIComponent(API.key)+"&t="+Date.now());
+  const j=await r.json();if(!j.ok)throw new Error(j.error||"실패");return j;
+}
+async function apiPost(body){
+  const r=await fetch(API.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...body,key:API.key})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||"실패");return j;
+}
+let flushing=null;
+function flush(){
+  if(flushing)return flushing;
+  flushing=(async()=>{
+    while(pending.length){
+      try{await apiPost(pending[0])}catch(e){setStatus();return false}
+      pending.shift();savePend();
+    }
+    setStatus();return true;
+  })().finally(()=>{flushing=null});
+  return flushing;
+}
+function queue(op){
+  // 같은 문서를 연달아 고치면 마지막 것만 보냄
+  if(op.action==="put"){for(const d of op.docs){pending.forEach(p=>{if(p.action==="put"&&p.col===op.col)p.docs=p.docs.filter(x=>x.id!==d.id)})}pending=pending.filter(p=>p.action!=="put"||p.docs.length)}
+  pending.push(op);savePend();saveCache();setStatus();
+  return flush();
+}
+const put=(col,docs)=>queue({action:"put",col,docs});
+const del=(col,ids)=>queue({action:"del",col,ids});
+function applyPending(){
+  const L={schools,items,regions:extra};
+  for(const p of pending){
+    if(p.action==="put")for(const d of p.docs){const a=L[p.col],i=a.findIndex(x=>x.id===d.id);if(i>=0)a[i]=d;else a.push(d)}
+    if(p.action==="del")L[p.col]=L[p.col].filter(x=>!p.ids.includes(x.id));
+  }
+  schools=L.schools;items=L.items;extra=L.regions;
+}
+function setStatus(){
+  const n=pending.length;
+  $("#status").textContent=mode==="loading"?"불러오는 중…":n?`인터넷이 안 돼서 ${n}건 저장 대기 중 — 연결되면 자동으로 올라갑니다`:"구글 시트에 저장됨 · 폰·PC 어디서나 같은 데이터";
+}
+async function sync(){
+  await flush();
+  if(pending.length)return;
+  const j=await apiGet();
+  schools=j.schools;items=j.items;extra=j.regions;applyPending();
+  mode="db";saveCache();setStatus();render();
+}
+async function shrink(f){
+  if(!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type))return f;
+  const img=await createImageBitmap(f).catch(()=>null);if(!img)return f;
+  const sc=Math.min(1,2000/Math.max(img.width,img.height));
+  if(sc===1&&f.size<1.5e6)return f;
+  const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+  c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+  return b?new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):f;
+}
+async function uploadFile(f,school){
+  f=await shrink(f);
+  if(f.size>30*1024*1024)throw new Error("big");
+  const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(f)});
+  return apiPost({action:"upload",name:f.name,mime:f.type||"application/octet-stream",data,school});
+}
+
+// ---- 시작
+function showSetup(msg){
+  $("#main").hidden=true;$("#add").hidden=true;$("#sAdd").hidden=true;$("#setup").hidden=false;
+  $("#suUrlBox").hidden=!!window.APP_URL;$("#suUrl").value=API.url;$("#suKey").value=API.key;$("#suMsg").textContent=msg||"";
+}
+$("#setup").addEventListener("submit",async e=>{
+  e.preventDefault();
+  API.url=(window.APP_URL||$("#suUrl").value).trim();API.key=$("#suKey").value.trim();
+  $("#suMsg").textContent="확인 중…";
+  try{await apiGet()}catch(err){$("#suMsg").textContent="연결 실패: 주소나 비밀코드를 확인해 주세요";return}
+  try{localStorage.setItem("sm.url",API.url);localStorage.setItem("sm.key",API.key)}catch(err){}
+  $("#setup").hidden=true;$("#main").hidden=false;route();start();
+});
+$("#sync").onclick=async()=>{const b=$("#sync");b.disabled=true;try{await sync();toast("최신 내용으로 불러왔습니다")}catch(e){toast("불러오지 못했습니다 — 인터넷 연결을 확인해 주세요")}b.disabled=false};
+async function start(){
+  try{const c=JSON.parse(localStorage.getItem(CACHE)||"null");if(c){schools=c.schools||[];items=c.items||[];extra=c.regions||[];applyPending();mode="db";render()}}catch(e){}
+  setStatus();
+  try{await sync()}catch(e){
+    if(/비밀코드/.test(e.message)){showSetup("비밀코드가 바뀌었습니다. 다시 넣어 주세요.");return}
+    if(mode==="loading"){mode="db";render()}
+    $("#status").textContent="인터넷이 안 돼서 저장된 내용을 보여주고 있습니다";
+  }
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&API.key&&mode!=="loading")sync().catch(()=>{})});
+window.addEventListener("online",()=>{if(API.key)sync().catch(()=>{})});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+render();
+if(!API.url||!API.key)showSetup();else start();
+setInterval(render,60*60*1000);
+}
+</script>
+</body>
+</html>
