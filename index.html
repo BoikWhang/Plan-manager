@@ -234,6 +234,7 @@ const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return fmt(d)};
 const since=s=>Math.round((parse(today())-parse(s))/864e5);
 const kdate=s=>{if(!s)return"";const[y,m,d]=s.split("-");return`${y.slice(2)}.${m}.${d}`};
 const key=(sido,gu)=>gu?`${sido} ${gu}`:sido;
+const inRegion=(reg,f)=>{reg=reg||"";if(f[0]!=="@")return reg===f;const c=f.slice(1);return reg===c||reg.startsWith(c+" ")};   // "@수원시" = 수원시 전체
 const late=it=>it.drawDate&&!it.mail&&since(it.drawDate)>=7;
 const nagging=it=>late(it)&&!(it.snooze&&it.snooze>today());
 
@@ -258,17 +259,17 @@ function render(){
   const c={t:all.length,q:all.filter(i=>i.quote).length,nm:all.filter(i=>i.drawDate&&!i.mail).length,l:all.filter(late).length};
   $("#stats").innerHTML=`<div class="stat"><b>${c.t}</b><span>전체</span></div><div class="stat"><b>${c.q}</b><span>견적 보냄</span></div><div class="stat"><b>${c.nm}</b><span>메일 안 보냄</span></div><div class="stat ${c.l?"hot":""}"><b>${c.l}</b><span>7일 넘음</span></div>`;
   // board
-  const cnt=k=>all.filter(i=>i.region===k).length, lc=k=>all.some(i=>i.region===k&&late(i));
+  const cnt=k=>all.filter(i=>inRegion(i.region,k)).length, lc=k=>all.some(i=>inRegion(i.region,k)&&late(i));
   const chip=(k,label)=>`<button class="chip ${filter===k?"on":""}" data-f="${esc(k)}">${esc(label)}<span class="n">${cnt(k)}</span>${lc(k)?'<i class="d" title="7일 넘은 미발송"></i>':""}</button>`;
   $("#board").innerHTML=`<div class="grp"><h3>전체<span>${all.length}곳</span></h3><div class="chips"><button class="chip ${filter===""?"on":""}" data-f="">모든 지역</button></div></div>`+
    regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];const n=ks.reduce((s,k)=>s+cnt(k),0);
-    return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}</div></div>`}).join("");
+    return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?chip("@"+r.sido,"전체")+r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}</div></div>`}).join("");
   // tabs
   const T=[["all","전체"],["late","7일 넘음"],["nomail","메일 안 보냄"],["noquote","견적 안 보냄"]];
   $("#tabs").innerHTML=T.map(([k,l])=>`<button class="chip ${tab===k?"on":""}" data-t="${k}">${l}</button>`).join("");
   // list
   const q=$("#q").value.trim();
-  let L=all.filter(i=>(!filter||i.region===filter)&&(!q||i.school.includes(q)));
+  let L=all.filter(i=>(!filter||inRegion(i.region,filter))&&(!q||i.school.includes(q)));
   if(tab==="late")L=L.filter(late);if(tab==="nomail")L=L.filter(i=>!i.mail);if(tab==="noquote")L=L.filter(i=>!i.quote);
   const RK=regionKeys(),ri=r=>{const i=RK.indexOf(r);return i<0?999:i};
   L.sort((a,b)=>(late(b)-late(a))||ri(a.region)-ri(b.region)||String(a.region).localeCompare(String(b.region),"ko")||a.school.localeCompare(b.school,"ko"));
@@ -321,7 +322,7 @@ function fillRegions(sel){
 }
 function setSeg(k,v){formState[k]=v;document.querySelectorAll(`.seg[data-k=${k}] button`).forEach(b=>b.classList.toggle("on",(b.dataset.v==="1")===v))}
 function openForm(it){
-  editing=it||null;fillRegions(it?it.region:(filter||""));
+  editing=it||null;fillRegions(it?it.region:(filter||"").replace(/^@/,""));
   $("#nameList").innerHTML=schools.map(x=>`<option value="${esc(x.name)}">`).join("");
   $("#ftitle").textContent=it?"견적·도면 수정":"견적 등록";
   $("#fSchool").value=it?it.school:"";$("#fQuoteDate").value=it?.quoteDate||"";$("#fDrawDate").value=it?.drawDate||"";$("#fMailDate").value=it?.mailDate||"";$("#fMemo").value=it?.memo||"";
@@ -568,19 +569,19 @@ function sRender(){
   const all=schools;
   const c={t:all.length,g:all.filter(s=>sGood(s.react)).length,p:all.filter(s=>sGood(s.pe)).length,r:all.filter(s=>s.revisit==="추천").length};
   $("#sStats").innerHTML=`<div class="stat"><b>${c.t}</b><span>학교·기관</span></div><div class="stat"><b>${c.g}</b><span>반응 좋음</span></div><div class="stat"><b>${c.p}</b><span>체육부장 좋음</span></div><div class="stat"><b>${c.r}</b><span>재방문 추천</span></div>`;
-  const cnt=k=>all.filter(s=>sKeyOf(s)===k).length;
+  const cnt=k=>all.filter(s=>inRegion(sKeyOf(s),k)).length;
   const chip=(k,l)=>`<button class="chip ${sFilter===k?"on":""}" data-sf="${esc(k)}">${esc(l)}<span class="n">${cnt(k)}</span></button>`;
   const known=new Set();
   $("#sBoard").innerHTML=`<div class="grp"><h3>전체<span>${all.length}곳</span></h3><div class="chips"><button class="chip ${sFilter===""?"on":""}" data-sf="">모든 지역</button></div></div>`+
     regions().map(r=>{const ks=r.gus.length?r.gus.map(g=>key(r.sido,g)):[r.sido];ks.forEach(k=>known.add(k));
       const un=r.gus.length&&cnt(r.sido)?chip(r.sido,"구 미정"):"";if(un)known.add(r.sido);
       const n=ks.reduce((a,k)=>a+cnt(k),0)+(r.gus.length?cnt(r.sido):0);
-      return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}${un}</div></div>`}).join("")+
+      return`<div class="grp"><h3>${esc(r.sido)}<span>${n}곳</span></h3><div class="chips">${r.gus.length?chip("@"+r.sido,"전체")+r.gus.map(g=>chip(key(r.sido,g),g)).join(""):chip(r.sido,r.sido)}${un}</div></div>`}).join("")+
     (()=>{const o=[...new Set(all.map(sKeyOf))].filter(k=>!known.has(k));return o.length?`<div class="grp"><h3>기타<span>${o.reduce((a,k)=>a+cnt(k),0)}곳</span></h3><div class="chips">${o.map(k=>chip(k,k)).join("")}</div></div>`:""})();
   const T=[["all","전체"],["good","반응 좋음"],["pe","체육부장 좋음"],["rev","재방문 추천"],["bad","나쁨"],["none","기록 없음"]];
   $("#sTabs").innerHTML=T.map(([k,l])=>`<button class="chip ${sTab===k?"on":""}" data-st="${k}">${l}</button>`).join("");
   const q=$("#sQ").value.trim();
-  let L=all.filter(s=>(!sFilter||sKeyOf(s)===sFilter)&&(!q||[s.name,s.region,s.principal,s.admin,s.memo].join(" ").includes(q)));
+  let L=all.filter(s=>(!sFilter||inRegion(sKeyOf(s),sFilter))&&(!q||[s.name,s.region,s.principal,s.admin,s.memo].join(" ").includes(q)));
   if(sTab==="good")L=L.filter(s=>sGood(s.react));if(sTab==="pe")L=L.filter(s=>sGood(s.pe));if(sTab==="rev")L=L.filter(s=>s.revisit==="추천");
   if(sTab==="bad")L=L.filter(s=>s.react==="나쁨"||s.pe==="나쁨");if(sTab==="none")L=L.filter(s=>!(s.log||[]).length);
   L.sort((a,b)=>sKeyOf(a).localeCompare(sKeyOf(b),"ko")||a.name.localeCompare(b.name,"ko"));
@@ -606,7 +607,7 @@ function sRegionOpts(sel){
 function sSeg(k,v){sForm[k]=v;document.querySelectorAll(`#sform .seg[data-sk=${k}] button`).forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 function sOpen(s,pre){
   sEditing=s||null;pre=pre||{};
-  sRegionOpts(s?s.region:(pre.region??sFilter));
+  sRegionOpts(s?s.region:(pre.region??sFilter.replace(/^@/,"")));
   $("#sfTitle").textContent=s?"정보 수정":"학교·기관 추가";
   $("#sfName").value=s?s.name:(pre.name||"");$("#sfLevel").value=s?.level||pre.level||"";
   $("#sfP").value=s?.principal||pre.principal||"";$("#sfA").value=s?.admin||pre.admin||"";$("#sfMemo").value=pre.memo||"";
